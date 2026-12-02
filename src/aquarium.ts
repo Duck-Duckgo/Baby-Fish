@@ -204,7 +204,7 @@ interface SandDecor {
   variant: number
 }
 
-export const MAX_FISH = 150
+export const MAX_FISH = 200
 
 const MAX_PELLETS = 80
 const MAX_BUBBLES = 240
@@ -442,12 +442,12 @@ export class Aquarium {
 
     const dense = this.fish.length > 100
     const cols = dense
-      ? this.width >= 1100 ? 15 : this.width >= 700 ? 10 : 6
+      ? this.width >= 1100 ? 20 : this.width >= 700 ? 12 : 6
       : this.width >= 1100 ? 10 : this.width >= 700 ? 7 : 5
     const rows = Math.ceil(this.fish.length / cols)
     const colW = this.width / cols
     const bottomPadding = dense ? 64 : 28
-    const rowH = Math.max(dense ? 18 : 28, (this.sandBase - bottomPadding) / rows)
+    const rowH = Math.max(dense ? 12 : 28, (this.sandBase - bottomPadding) / rows)
     for (let i = 0; i < this.fish.length; i++) {
       const f = this.fish[i]
       const fit = Math.min(colW * 0.78, rowH * 0.72)

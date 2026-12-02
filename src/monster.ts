@@ -1,5 +1,6 @@
-/** Homage “little round-faced girl” monster — original drawing, no logos. */
+import { drawOfficialArt } from './official-art.ts'
 
+/** Chibi Maruko-chan official artwork with the existing chase, alert and sealing behavior. */
 const TAU = Math.PI * 2
 
 export type MonsterPhase = 'enter' | 'chase' | 'eat' | 'leave'
@@ -152,7 +153,6 @@ export function updateMonster(
       if (index !== null) {
         const ok = removeFishAt(index)
         if (!ok) {
-          // Guardian blocked the catch — flee without eating.
           m.eaten = false
           m.phase = 'leave'
           m.facing = m.x < width / 2 ? -1 : 1
@@ -196,16 +196,12 @@ export function updateMonster(
   m.y = clamp(m.y, top, bottom)
 }
 
-/**
- * Classic round-faced homage: oversized round head, three sawtooth bangs,
- * red dress + white collar. Menacing shadow / lightning while hunting.
- */
+/** The original character stays untouched; only the existing lightning and motion surround it. */
 export function drawMonster(ctx: CanvasRenderingContext2D, m: Monster) {
   ctx.save()
   ctx.translate(m.x, m.y)
   ctx.scale(m.facing * m.scale, m.scale)
   const menacing = m.phase === 'enter' || m.phase === 'chase' || m.phase === 'eat'
-  const chew = m.phase === 'eat' ? Math.sin(m.age * 18) * 1.5 : 0
   const pulse = 0.85 + 0.15 * Math.sin(m.age * 8)
 
   if (menacing) {
@@ -244,181 +240,29 @@ export function drawMonster(ctx: CanvasRenderingContext2D, m: Monster) {
 
   ctx.fillStyle = 'rgba(10, 30, 50, 0.2)'
   ctx.beginPath()
-  ctx.ellipse(0, 22, 15, 4.5, 0, 0, TAU)
+  ctx.ellipse(0, 26, 18, 4.5, 0, 0, TAU)
   ctx.fill()
 
-  // Stick arms
-  ctx.strokeStyle = '#f0c2a0'
-  ctx.lineWidth = 3
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  ctx.moveTo(-12, 4)
-  ctx.lineTo(-18, 11 + chew)
-  ctx.moveTo(12, 4)
-  ctx.lineTo(18, 9 - chew)
-  ctx.stroke()
-
-  // Classic red dress
-  ctx.fillStyle = '#e11d48'
-  ctx.beginPath()
-  ctx.moveTo(-12, 0)
-  ctx.lineTo(-16, 16)
-  ctx.quadraticCurveTo(0, 20, 16, 16)
-  ctx.lineTo(12, 0)
-  ctx.closePath()
-  ctx.fill()
-  ctx.strokeStyle = '#9f1239'
-  ctx.lineWidth = 1.2
-  ctx.stroke()
-
-  // White pointed collar
-  ctx.fillStyle = '#fff'
-  ctx.beginPath()
-  ctx.moveTo(-9, 0)
-  ctx.lineTo(0, 6)
-  ctx.lineTo(9, 0)
-  ctx.lineTo(4, -1)
-  ctx.lineTo(0, 2.5)
-  ctx.lineTo(-4, -1)
-  ctx.closePath()
-  ctx.fill()
-  ctx.strokeStyle = '#111827'
-  ctx.lineWidth = 1
-  ctx.stroke()
-
-  // Legs
-  ctx.strokeStyle = '#f0c2a0'
-  ctx.lineWidth = 2.6
-  ctx.beginPath()
-  ctx.moveTo(-5, 16)
-  ctx.lineTo(-6, 20)
-  ctx.moveTo(5, 16)
-  ctx.lineTo(6, 20)
-  ctx.stroke()
-  ctx.fillStyle = '#1e293b'
-  ctx.beginPath()
-  ctx.ellipse(-6, 21, 3.2, 1.6, 0, 0, TAU)
-  ctx.ellipse(6, 21, 3.2, 1.6, 0, 0, TAU)
-  ctx.fill()
-
-  // Oversized round head (classic silhouette)
-  const headY = -18
-  const headR = 19
-  ctx.fillStyle = '#f7c9a8'
-  ctx.beginPath()
-  ctx.arc(0, headY, headR, 0, TAU)
-  ctx.fill()
-  ctx.strokeStyle = '#111827'
-  ctx.lineWidth = 1.6
-  ctx.stroke()
-
-  // Menacing upper-face shadow
-  if (menacing) {
-    ctx.save()
-    ctx.beginPath()
-    ctx.arc(0, headY, headR - 0.5, 0, TAU)
-    ctx.clip()
-    ctx.fillStyle = 'rgba(130, 78, 50, 0.58)'
-    ctx.fillRect(-headR, headY - headR, headR * 2, headR * 0.92)
-    ctx.restore()
-  }
-
-  // Black bob + side curves
-  ctx.fillStyle = '#111827'
-  ctx.beginPath()
-  ctx.arc(0, headY - 3, headR + 1, Math.PI * 1.08, -0.08, false)
-  ctx.lineTo(headR - 0.5, headY + 3)
-  ctx.quadraticCurveTo(14, headY + 10, 9, headY + 5)
-  ctx.lineTo(-9, headY + 5)
-  ctx.quadraticCurveTo(-14, headY + 10, -headR + 0.5, headY + 3)
-  ctx.closePath()
-  ctx.fill()
-  ctx.beginPath()
-  ctx.ellipse(-16.5, headY + 3, 6, 9, -0.12, 0, TAU)
-  ctx.ellipse(16.5, headY + 3, 6, 9, 0.12, 0, TAU)
-  ctx.fill()
-
-  // Three classic sawtooth bangs
-  for (const tipX of [-7.5, 0, 7.5]) {
-    ctx.beginPath()
-    ctx.moveTo(tipX - 5, headY - 9)
-    ctx.lineTo(tipX, headY - 0.5)
-    ctx.lineTo(tipX + 5, headY - 9)
-    ctx.closePath()
-    ctx.fill()
-  }
-
-  // Thin arched brows
-  ctx.strokeStyle = '#111827'
-  ctx.lineWidth = 1.35
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  ctx.moveTo(-10, headY - 10)
-  ctx.quadraticCurveTo(-6, headY - 13.5, -2.5, headY - 10.5)
-  ctx.moveTo(2.5, headY - 10.5)
-  ctx.quadraticCurveTo(6, headY - 13.5, 10, headY - 10)
-  ctx.stroke()
-
-  // Classic slit eyes + inward pupils
-  ctx.fillStyle = menacing ? '#5b6472' : '#374151'
-  ctx.beginPath()
-  ctx.ellipse(-5.8, headY + 1.2, 4.6, 1.2, 0, 0, TAU)
-  ctx.ellipse(5.8, headY + 1.2, 4.6, 1.2, 0, 0, TAU)
-  ctx.fill()
-  ctx.fillStyle = '#111827'
-  ctx.beginPath()
-  ctx.arc(-4.2, headY + 1.2, 1.2, 0, TAU)
-  ctx.arc(4.2, headY + 1.2, 1.2, 0, TAU)
-  ctx.fill()
-
-  // Round pink blush
-  ctx.fillStyle = '#fb7185'
-  ctx.beginPath()
-  ctx.arc(-10.5, headY + 7, 3, 0, TAU)
-  ctx.arc(10.5, headY + 7, 3, 0, TAU)
-  ctx.fill()
-
-  // Tiny nose
-  ctx.strokeStyle = '#c0846a'
-  ctx.lineWidth = 1.1
-  ctx.beginPath()
-  ctx.moveTo(0, headY + 4)
-  ctx.lineTo(0, headY + 6.5)
-  ctx.stroke()
-
-  // Mischievous half-moon grin (or chew)
-  ctx.fillStyle = '#7f1d1d'
-  ctx.beginPath()
-  ctx.moveTo(-8, headY + 10)
-  ctx.quadraticCurveTo(0, headY + 18.5 + chew * 0.25, 8, headY + 10)
-  ctx.quadraticCurveTo(0, headY + 12.2, -8, headY + 10)
-  ctx.closePath()
-  ctx.fill()
-  ctx.strokeStyle = '#111827'
-  ctx.lineWidth = 1.15
-  ctx.stroke()
-
+  const hop = m.phase === 'eat' ? Math.abs(Math.sin(m.age * 18)) * 1.4 : 0
+  drawOfficialArt(ctx, 'maruko', 26 - hop, 86)
   ctx.restore()
 
   // “Ki Ki!” speech bubble (screen-space, not mirrored)
-  if (m.alertLeft > 0) {
-    drawKikiBubble(ctx, m)
-  }
+  if (m.alertLeft > 0) drawKikiBubble(ctx, m)
 }
 
 /** Warning bubble + soft screen subtitle while she enters. */
 export function drawKikiBubble(ctx: CanvasRenderingContext2D, m: Monster) {
   const fade = Math.min(1, m.alertLeft / 0.35)
   const bounce = 1 + 0.06 * Math.sin(m.age * 14)
-  const bx = m.x + m.facing * 28 * m.scale
-  const by = m.y - 42 * m.scale
+  const bx = m.x + m.facing * 34 * m.scale
+  const by = m.y - 68 * m.scale
 
   ctx.save()
   ctx.globalAlpha = fade
   ctx.translate(bx, by)
   ctx.scale(bounce, bounce)
 
-  // Comic bubble
   ctx.beginPath()
   roundRectPath(ctx, -36, -22, 72, 36, 12)
   ctx.fillStyle = '#fff7ed'
@@ -427,7 +271,6 @@ export function drawKikiBubble(ctx: CanvasRenderingContext2D, m: Monster) {
   ctx.lineWidth = 2.4
   ctx.stroke()
 
-  // Tail toward character
   ctx.beginPath()
   ctx.moveTo(-6, 12)
   ctx.lineTo(-2, 22)
@@ -438,7 +281,6 @@ export function drawKikiBubble(ctx: CanvasRenderingContext2D, m: Monster) {
   ctx.strokeStyle = '#ea580c'
   ctx.lineWidth = 2.2
   ctx.stroke()
-  // Cover stroke seam
   ctx.fillStyle = '#fff7ed'
   ctx.fillRect(-5, 10, 12, 4)
 
@@ -447,7 +289,6 @@ export function drawKikiBubble(ctx: CanvasRenderingContext2D, m: Monster) {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText('Ki Ki！', 0, -2)
-
   ctx.restore()
 }
 
@@ -461,7 +302,7 @@ export function drawKikiBanner(ctx: CanvasRenderingContext2D, width: number, m: 
   const w = 160
   const h = 28
   const x = (width - w) / 2
-  const y = 14
+  const y = width < 700 ? 74 : 14
   roundRectPath(ctx, x, y, w, h, 8)
   ctx.fillStyle = 'rgba(234, 88, 12, 0.92)'
   ctx.fill()
@@ -480,7 +321,7 @@ function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: n
   ctx.arcTo(x + w, y, x + w, y + h, rr)
   ctx.arcTo(x + w, y + h, x, y + h, rr)
   ctx.arcTo(x, y + h, x, y, rr)
-  ctx.arcTo(x, y, x + w, y, rr)
+  ctx.arcTo(x, y, x + rr, y, rr)
   ctx.closePath()
 }
 

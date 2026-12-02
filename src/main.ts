@@ -1,5 +1,6 @@
 import './style.css'
 import { loadPokemonSprites } from './pokemon-species.ts'
+import { loadOfficialArt } from './official-art.ts'
 import {
   Aquarium,
   FOOD_UPGRADE_COST,
@@ -264,11 +265,11 @@ function start() {
   requestAnimationFrame(frame)
 }
 
-loadPokemonSprites().then(start).catch((error: unknown) => {
+Promise.all([loadPokemonSprites(), loadOfficialArt()]).then(start).catch((error: unknown) => {
   console.error(error)
   const toast = document.querySelector<HTMLElement>('#toast')
   if (toast) {
-    toast.textContent = '宝可梦官方形象未能载入，请刷新后重试。'
+    toast.textContent = '官方角色形象未能载入，请刷新后重试。'
     toast.classList.add('is-visible')
   }
 })

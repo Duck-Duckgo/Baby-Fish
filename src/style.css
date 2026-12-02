@@ -242,13 +242,12 @@ button {
 }
 
 .gem {
-  display: inline-block;
-  width: 16px;
-  height: 19px;
+  display: block;
+  width: 24px;
+  height: 24px;
   flex: 0 0 auto;
-  background: linear-gradient(160deg, #fff 0%, #d9f7ff 24%, #72e3ff 52%, #21a7df 78%, #1766a4 100%);
-  clip-path: polygon(50% 0%, 86% 28%, 100% 48%, 70% 100%, 30% 100%, 0% 48%, 14% 28%);
-  filter: drop-shadow(0 0 6px rgba(94, 220, 255, 0.58));
+  overflow: visible;
+  filter: drop-shadow(0 0 6px rgba(94, 220, 255, 0.62));
 }
 
 .shop-toggle {
@@ -844,8 +843,8 @@ button {
   }
 
   .gem {
-    width: 13px;
-    height: 16px;
+    width: 20px;
+    height: 20px;
   }
 
   .shop-toggle {
