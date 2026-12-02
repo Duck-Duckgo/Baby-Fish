@@ -150,6 +150,23 @@ interface Bubble {
   drift: number
 }
 
+interface WaterMote {
+  x: number
+  y: number
+  r: number
+  speed: number
+  phase: number
+  drift: number
+  alpha: number
+}
+
+interface SandShimmer {
+  x: number
+  y: number
+  width: number
+  phase: number
+}
+
 interface Ripple {
   x: number
   y: number
@@ -263,12 +280,15 @@ export class Aquarium {
   private medalOwned = false
   private weeds: Weed[] = []
   private pebbles: Pebble[] = []
+  private waterMotes: WaterMote[] = []
+  private sandShimmers: SandShimmer[] = []
   private decors: SandDecor[] = []
   private town: TownState = { buildings: [], characters: [] }
 
   private waterFill: CanvasGradient | null = null
   private sandFill: CanvasGradient | null = null
   private rayFill: CanvasGradient | null = null
+  private vignetteFill: CanvasGradient | null = null
 
   private readonly pose: FishPose = { wag: 0, phase: 0, time: 0, speed: 0, puff: 0, px: 1 }
 
@@ -284,6 +304,23 @@ export class Aquarium {
 
   get speciesCount() {
     return new Set(this.fish.map((f) => f.species.id)).size
+  }
+
+  get stats(): AquariumStats {
+    return {
+      fish: this.fish.length,
+      species: this.speciesCount,
+      eaten: this.eaten,
+      diamonds: this.diamondsHeld,
+      hasGodzilla: this.hasGodzilla,
+      godzillaLevel: this.godzillaLevel,
+      godzillaCharges: this.godzillaCharges,
+      godzillaMaxed: this.godzillaMaxed,
+      foodUpgraded: this.foodUpgraded,
+      lazijiOwned: this.lazijiOwned,
+      marukoBanished: this.marukoBanished,
+      medalOwned: this.medalOwned,
+    }
   }
 
   get activeVisitors(): readonly Visitor[] {
@@ -336,17 +373,32 @@ export class Aquarium {
 
     const { ctx } = this
     this.waterFill = ctx.createLinearGradient(0, 0, 0, height)
-    this.waterFill.addColorStop(0, '#46c9d1')
-    this.waterFill.addColorStop(0.45, '#1a8db0')
-    this.waterFill.addColorStop(1, '#0b4a6e')
+    this.waterFill.addColorStop(0, '#63ddd7')
+    this.waterFill.addColorStop(0.2, '#28b7c5')
+    this.waterFill.addColorStop(0.58, '#0b789b')
+    this.waterFill.addColorStop(1, '#063b63')
 
     this.sandFill = ctx.createLinearGradient(0, this.sandBase - 10, 0, height)
-    this.sandFill.addColorStop(0, '#f3e2b3')
-    this.sandFill.addColorStop(1, '#d6b47a')
+    this.sandFill.addColorStop(0, '#ffe5aa')
+    this.sandFill.addColorStop(0.38, '#eaca8b')
+    this.sandFill.addColorStop(1, '#bd8f56')
 
     this.rayFill = ctx.createLinearGradient(0, 0, 0, height * 0.85)
-    this.rayFill.addColorStop(0, 'rgba(255, 255, 255, 0.13)')
-    this.rayFill.addColorStop(1, 'rgba(255, 255, 255, 0)')
+    this.rayFill.addColorStop(0, 'rgba(225, 255, 244, 0.2)')
+    this.rayFill.addColorStop(0.5, 'rgba(176, 247, 235, 0.055)')
+    this.rayFill.addColorStop(1, 'rgba(155, 236, 234, 0)')
+
+    this.vignetteFill = ctx.createRadialGradient(
+      width * 0.48,
+      height * 0.38,
+      Math.min(width, height) * 0.16,
+      width * 0.48,
+      height * 0.42,
+      Math.max(width, height) * 0.76,
+    )
+    this.vignetteFill.addColorStop(0, 'rgba(0, 22, 48, 0)')
+    this.vignetteFill.addColorStop(0.72, 'rgba(0, 24, 49, 0.04)')
+    this.vignetteFill.addColorStop(1, 'rgba(0, 20, 44, 0.25)')
 
     this.buildScenery()
 
@@ -643,13 +695,15 @@ export class Aquarium {
 
   render() {
     const { ctx, width, height } = this
-    if (width === 0 || !this.waterFill) return
+    if (width === 0 || height === 0 || !this.waterFill) return
 
     ctx.fillStyle = this.waterFill
     ctx.fillRect(0, 0, width, height)
 
+    this.drawDistantReef()
     this.drawRays()
     this.drawSurface()
+    this.drawWaterMotes()
     for (const weed of this.weeds) if (!weed.front) this.drawWeed(weed)
     this.drawSand()
     this.drawDecors()
@@ -672,6 +726,7 @@ export class Aquarium {
     this.drawBubbles()
     this.drawRipples()
     if (this.lazijiOwned) this.drawLazijiBowl()
+    this.drawVignette()
   }
 
   private get sandHeight() {
@@ -1192,20 +1247,7 @@ export class Aquarium {
   }
 
   private emitStats() {
-    this.onStatsChange?.({
-      fish: this.fish.length,
-      species: this.speciesCount,
-      eaten: this.eaten,
-      diamonds: this.diamondsHeld,
-      hasGodzilla: this.hasGodzilla,
-      godzillaLevel: this.godzillaLevel,
-      godzillaCharges: this.godzillaCharges,
-      godzillaMaxed: this.godzillaMaxed,
-      foodUpgraded: this.foodUpgraded,
-      lazijiOwned: this.lazijiOwned,
-      marukoBanished: this.marukoBanished,
-      medalOwned: this.medalOwned,
-    })
+    this.onStatsChange?.(this.stats)
   }
 
   private drawLazijiBowl() {
@@ -1440,6 +1482,32 @@ export class Aquarium {
       })
     }
 
+    this.waterMotes = []
+    const moteCount = Math.min(110, Math.max(28, Math.round((width * height) / 16000)))
+    for (let i = 0; i < moteCount; i++) {
+      this.waterMotes.push({
+        x: random() * width,
+        y: random() * height,
+        r: 0.45 + random() * 1.25,
+        speed: 1.5 + random() * 4.5,
+        phase: random() * TAU,
+        drift: 3 + random() * 11,
+        alpha: 0.08 + random() * 0.2,
+      })
+    }
+
+    this.sandShimmers = []
+    const shimmerCount = Math.max(5, Math.round(width / 85))
+    for (let i = 0; i < shimmerCount; i++) {
+      const x = random() * width
+      this.sandShimmers.push({
+        x,
+        y: this.sandTop(x) + 12 + random() * Math.max(8, this.sandHeight - 22),
+        width: 22 + random() * 48,
+        phase: random() * TAU,
+      })
+    }
+
     this.layoutDecors(random)
     this.layoutTown()
   }
@@ -1515,12 +1583,100 @@ export class Aquarium {
     ctx.beginPath()
     ctx.moveTo(0, 0)
     for (let x = 0; x <= width + 10; x += 10) {
-      ctx.lineTo(x, 6 + Math.sin(x * 0.02 + this.time * 1.2) * 3)
+      ctx.lineTo(x, 7 + Math.sin(x * 0.02 + this.time * 1.2) * 3)
     }
     ctx.lineTo(width, 0)
     ctx.closePath()
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)'
+    ctx.fillStyle = 'rgba(237, 255, 250, 0.24)'
     ctx.fill()
+
+    // Thin caustic ribbons make the top of the tank feel like moving water, not a flat backdrop.
+    ctx.save()
+    ctx.lineCap = 'round'
+    for (let band = 0; band < 6; band++) {
+      const y = 16 + band * 13
+      ctx.beginPath()
+      for (let x = -20; x <= width + 20; x += 18) {
+        const wave = Math.sin(x * 0.024 + this.time * 0.7 + band * 1.4) * (3 + band * 0.35)
+        if (x === -20) ctx.moveTo(x, y + wave)
+        else ctx.lineTo(x, y + wave)
+      }
+      ctx.strokeStyle = `rgba(210, 255, 246, ${0.12 - band * 0.013})`
+      ctx.lineWidth = 2.2 - band * 0.18
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  private drawDistantReef() {
+    const { ctx, width, height } = this
+    const base = this.sandBase + 14
+    ctx.save()
+
+    // A muted rear reef provides a second depth plane behind the detailed foreground.
+    ctx.beginPath()
+    ctx.moveTo(0, height)
+    ctx.lineTo(0, base)
+    for (let x = 0; x <= width + 24; x += 24) {
+      const y = base - 18 - Math.sin(x * 0.009 + 0.8) * 16 - Math.sin(x * 0.021) * 7
+      ctx.lineTo(x, y)
+    }
+    ctx.lineTo(width, height)
+    ctx.closePath()
+    ctx.fillStyle = 'rgba(3, 57, 77, 0.24)'
+    ctx.fill()
+
+    for (let i = 0; i < 7; i++) {
+      const x = width * (0.04 + i * 0.155)
+      const y = base - 16 - Math.sin(i * 1.7) * 10
+      ctx.beginPath()
+      ctx.ellipse(x, y, 42 + (i % 3) * 16, 20 + (i % 2) * 10, -0.08, Math.PI, TAU)
+      ctx.fillStyle = 'rgba(4, 66, 79, 0.2)'
+      ctx.fill()
+    }
+
+    // Tiny distant silhouettes drift more slowly than the foreground fish.
+    ctx.fillStyle = 'rgba(207, 250, 241, 0.13)'
+    for (let i = 0; i < 9; i++) {
+      const travel = ((this.time * 4 + i * 137) % (width + 180)) - 90
+      const x = i % 2 === 0 ? travel : width - travel
+      const y = height * (0.2 + (i % 4) * 0.075) + Math.sin(this.time * 0.35 + i) * 7
+      const size = 2.2 + (i % 3) * 0.7
+      ctx.save()
+      ctx.translate(x, y)
+      if (i % 2 !== 0) ctx.scale(-1, 1)
+      ctx.beginPath()
+      ctx.ellipse(0, 0, size * 1.7, size, 0, 0, TAU)
+      ctx.moveTo(-size * 1.4, 0)
+      ctx.lineTo(-size * 2.6, -size)
+      ctx.lineTo(-size * 2.6, size)
+      ctx.closePath()
+      ctx.fill()
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+
+  private drawWaterMotes() {
+    const { ctx, width, height } = this
+    ctx.save()
+    for (const mote of this.waterMotes) {
+      const rawY = mote.y - this.time * mote.speed
+      const y = ((rawY % height) + height) % height
+      const x = mote.x + Math.sin(this.time * 0.22 + mote.phase) * mote.drift
+      const shimmer = 0.72 + Math.sin(this.time * 0.8 + mote.phase) * 0.28
+      ctx.beginPath()
+      ctx.arc(clamp(x, 0, width), y, mote.r, 0, TAU)
+      ctx.fillStyle = `rgba(222, 255, 245, ${mote.alpha * shimmer})`
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+
+  private drawVignette() {
+    if (!this.vignetteFill) return
+    this.ctx.fillStyle = this.vignetteFill
+    this.ctx.fillRect(0, 0, this.width, this.height)
   }
 
   private drawWeed(weed: Weed) {
@@ -1545,6 +1701,9 @@ export class Aquarium {
     ctx.closePath()
     ctx.fillStyle = weed.color
     ctx.fill()
+    ctx.strokeStyle = 'rgba(3, 68, 62, 0.2)'
+    ctx.lineWidth = 0.8
+    ctx.stroke()
 
     ctx.beginPath()
     ctx.moveTo(points[0].x, points[0].y)
@@ -1565,6 +1724,33 @@ export class Aquarium {
     ctx.closePath()
     ctx.fillStyle = this.sandFill
     ctx.fill()
+
+    ctx.beginPath()
+    for (let x = 0; x <= width + 8; x += 8) {
+      if (x === 0) ctx.moveTo(x, this.sandTop(x) + 1)
+      else ctx.lineTo(x, this.sandTop(x) + 1)
+    }
+    ctx.strokeStyle = 'rgba(255, 246, 206, 0.62)'
+    ctx.lineWidth = 2
+    ctx.stroke()
+
+    ctx.save()
+    ctx.lineCap = 'round'
+    for (const shimmer of this.sandShimmers) {
+      const drift = Math.sin(this.time * 0.35 + shimmer.phase) * 5
+      ctx.beginPath()
+      ctx.moveTo(shimmer.x - shimmer.width / 2 + drift, shimmer.y)
+      ctx.quadraticCurveTo(
+        shimmer.x + drift,
+        shimmer.y - 4 + Math.sin(this.time * 0.5 + shimmer.phase) * 2,
+        shimmer.x + shimmer.width / 2 + drift,
+        shimmer.y,
+      )
+      ctx.strokeStyle = 'rgba(255, 246, 211, 0.18)'
+      ctx.lineWidth = 2.2
+      ctx.stroke()
+    }
+    ctx.restore()
 
     for (const p of this.pebbles) {
       ctx.beginPath()
