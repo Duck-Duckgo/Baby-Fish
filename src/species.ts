@@ -222,6 +222,242 @@ const sturgeonBody: Body = { nose: 0.5, tail: -0.33, top: 0.095, bottom: 0.085, 
 const neonBody: Body = { nose: 0.45, tail: -0.27, top: 0.14, bottom: 0.13, ped: 0.05, peak: 0.04, round: 0.5 }
 const catBody: Body = { nose: 0.48, tail: -0.32, top: 0.13, bottom: 0.1, ped: 0.05, peak: 0.2, snout: 0.02, round: 0.35 }
 
+type ReefShape = 'round' | 'tall' | 'disk' | 'long' | 'slim' | 'deep'
+type ReefPattern = 'bands' | 'stripes' | 'spots' | 'mask' | 'saddle' | 'lateral' | 'mesh' | 'patch' | 'rings' | 'fade'
+
+const REEF_BODIES: Record<ReefShape, Body> = {
+  round: { nose: 0.44, tail: -0.28, top: 0.22, bottom: 0.2, ped: 0.06, peak: 0.02, round: 0.45 },
+  tall: { nose: 0.36, tail: -0.22, top: 0.31, bottom: 0.29, ped: 0.05, peak: 0.04, round: 0.28 },
+  disk: { nose: 0.38, tail: -0.2, top: 0.28, bottom: 0.28, ped: 0.05, peak: 0.03, round: 0.4 },
+  long: { nose: 0.49, tail: -0.34, top: 0.1, bottom: 0.09, ped: 0.025, peak: 0.08, round: 0.18 },
+  slim: { nose: 0.46, tail: -0.3, top: 0.14, bottom: 0.12, ped: 0.04, peak: 0.04, round: 0.35 },
+  deep: { nose: 0.42, tail: -0.25, top: 0.25, bottom: 0.23, ped: 0.06, peak: 0, snout: -0.02, round: 0.22 },
+}
+
+const REEF_HALF_HEIGHT: Record<ReefShape, number> = {
+  round: 0.34,
+  tall: 0.47,
+  disk: 0.43,
+  long: 0.18,
+  slim: 0.25,
+  deep: 0.38,
+}
+
+/** A configurable reef-fish painter: every entry has its own silhouette, palette and markings. */
+function reefFish(
+  id: string,
+  name: string,
+  fact: string,
+  colors: [string, string, string, string],
+  pattern: ReefPattern,
+  shape: ReefShape,
+  zone: Zone,
+  size: [number, number],
+  speed: [number, number],
+  style: SwimStyle = 'cruise',
+): Species {
+  const b = REEF_BODIES[shape]
+  const tail = shape === 'long' || shape === 'slim' || shape === 'deep' ? 'forked' : 'round'
+  const tailHz = style === 'dart' ? 3.6 : style === 'hover' ? 1.5 : style === 'bottom' ? 1.1 : 2.2
+  return {
+    id,
+    name,
+    fact,
+    size,
+    speed,
+    zone,
+    style,
+    tailHz,
+    mouth: [b.nose, 0.015],
+    halfHeight: REEF_HALF_HEIGHT[shape],
+    chase: style === 'dart' ? 280 : 220,
+    bob: style === 'hover' ? 0.025 : undefined,
+    draw(ctx, p) {
+      const edge = 0.85 * p.px
+      const outline = 'rgba(8, 35, 50, 0.38)'
+      const accent = colors[3]
+
+      ctx.save()
+      ctx.globalAlpha = 0.82
+      ctx.beginPath()
+      ctx.moveTo(b.tail * 0.62, -b.top * 0.72)
+      ctx.quadraticCurveTo(-0.04, -b.top * 1.62 + p.wag * 0.025, b.nose * 0.42, -b.top * 0.76)
+      ctx.closePath()
+      paint(ctx, accent, outline, edge)
+      ctx.beginPath()
+      ctx.moveTo(b.tail * 0.45, b.bottom * 0.7)
+      ctx.quadraticCurveTo(-0.02, b.bottom * 1.42 - p.wag * 0.02, b.nose * 0.32, b.bottom * 0.72)
+      ctx.closePath()
+      paint(ctx, accent, outline, edge)
+      ctx.restore()
+
+      tailFin(ctx, b.tail, tail, Math.max(0.13, b.top * 0.85), p.wag * 0.42, accent, outline, edge)
+      body(ctx, b)
+      paint(
+        ctx,
+        vertical(ctx, `reef-${id}`, -b.top, b.bottom, [[0, colors[0]], [0.52, colors[1]], [1, colors[2]]]),
+        outline,
+        edge,
+      )
+
+      clipped(ctx, () => body(ctx, b), () => {
+        ctx.fillStyle = accent
+        ctx.strokeStyle = accent
+        if (pattern === 'bands') {
+          for (const x of [-0.19, -0.03, 0.14]) {
+            ctx.save()
+            ctx.translate(x, 0)
+            ctx.rotate(0.14)
+            ctx.fillRect(-0.026, -0.36, 0.052, 0.72)
+            ctx.restore()
+          }
+        } else if (pattern === 'stripes') {
+          ctx.lineWidth = 0.025
+          for (const y of [-0.11, -0.035, 0.04, 0.115]) {
+            ctx.beginPath()
+            ctx.moveTo(-0.34, y)
+            ctx.quadraticCurveTo(0.02, y + 0.025, 0.4, y - 0.01)
+            ctx.stroke()
+          }
+        } else if (pattern === 'spots') {
+          for (const [x, y, r] of [[-0.18, -0.08, 0.026], [-0.08, 0.07, 0.022], [0.02, -0.11, 0.025], [0.13, 0.06, 0.028], [0.23, -0.04, 0.022], [-0.22, 0.1, 0.018], [0.02, 0.13, 0.018]] as const) {
+            circle(ctx, x, y, r)
+            ctx.fill()
+          }
+        } else if (pattern === 'mask') {
+          oval(ctx, b.nose * 0.68, -b.top * 0.16, 0.13, b.top * 0.62, -0.2)
+          ctx.fill()
+          ctx.fillRect(-0.3, -0.025, 0.65, 0.04)
+        } else if (pattern === 'saddle') {
+          ctx.fillRect(-0.24, -0.36, 0.3, 0.29)
+          oval(ctx, 0.22, -0.09, 0.07, 0.055)
+          ctx.fill()
+        } else if (pattern === 'lateral') {
+          ctx.fillRect(-0.36, -0.032, 0.78, 0.064)
+          ctx.globalAlpha = 0.45
+          ctx.fillRect(-0.32, 0.055, 0.65, 0.018)
+          ctx.globalAlpha = 1
+        } else if (pattern === 'mesh') {
+          ctx.lineWidth = 0.012
+          for (let i = -4; i < 5; i++) {
+            ctx.beginPath()
+            ctx.moveTo(-0.36, i * 0.07 - 0.2)
+            ctx.lineTo(0.4, i * 0.07 + 0.16)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.moveTo(-0.36, i * 0.07 + 0.18)
+            ctx.lineTo(0.4, i * 0.07 - 0.18)
+            ctx.stroke()
+          }
+        } else if (pattern === 'patch') {
+          oval(ctx, -0.13, -0.07, 0.1, 0.075, 0.3)
+          ctx.fill()
+          oval(ctx, 0.1, 0.08, 0.12, 0.07, -0.25)
+          ctx.fill()
+          oval(ctx, 0.25, -0.08, 0.065, 0.05, 0.2)
+          ctx.fill()
+        } else if (pattern === 'rings') {
+          ctx.lineWidth = 0.018
+          for (const [x, y, r] of [[-0.15, -0.04, 0.045], [0, 0.07, 0.04], [0.15, -0.07, 0.042], [0.24, 0.06, 0.03]] as const) {
+            circle(ctx, x, y, r)
+            ctx.stroke()
+          }
+        } else {
+          ctx.fillStyle = vertical(ctx, `reef-fade-${id}`, -b.top, b.bottom, [[0, accent], [0.58, 'rgba(255,255,255,0)']])
+          ctx.fillRect(-0.4, -0.35, 0.85, 0.7)
+        }
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.13)'
+        ctx.beginPath()
+        ctx.ellipse(0.02, -b.top * 0.62, 0.23, 0.035, -0.06, 0, TAU)
+        ctx.fill()
+      })
+
+      ctx.save()
+      ctx.globalAlpha = 0.72
+      oval(ctx, 0.04, b.bottom * 0.24, 0.09, 0.038, 0.55 + p.wag * 0.28)
+      paint(ctx, accent, outline, edge)
+      ctx.restore()
+      eye(ctx, b.nose * 0.72, -b.top * 0.22, Math.min(0.052, Math.max(0.026, b.top * 0.2)))
+      ctx.strokeStyle = 'rgba(8, 35, 50, 0.52)'
+      ctx.lineWidth = edge
+      ctx.beginPath()
+      ctx.moveTo(b.nose * 0.91, 0.025)
+      ctx.lineTo(b.nose * 0.99, 0.03)
+      ctx.stroke()
+    },
+  }
+}
+
+const REEF_SPECIES: readonly Species[] = [
+  reefFish('swordtail', '红剑尾鱼', '细长的尾鳍像一把红色小剑', ['#dc2626', '#f97316', '#fed7aa', '#7f1d1d'], 'lateral', 'long', 'middle', [28, 40], [38, 54], 'dart'),
+  reefFish('guppy', '孔雀鱼', '尾鳍像一把彩色小扇子', ['#0ea5e9', '#22d3ee', '#fef08a', '#ec4899'], 'patch', 'round', 'upper', [18, 26], [34, 48], 'dart'),
+  reefFish('molly', '玛丽鱼', '圆润温顺，喜欢成群散步', ['#334155', '#64748b', '#e2e8f0', '#f97316'], 'fade', 'round', 'middle', [24, 34], [26, 38]),
+  reefFish('moonfish', '月光鱼', '腹部像铺了一层月光', ['#f472b6', '#fb7185', '#fff1f2', '#c084fc'], 'fade', 'disk', 'middle', [24, 34], [26, 38]),
+  reefFish('tiger-barb', '虎皮鱼', '黑条纹像迷你老虎', ['#fbbf24', '#f59e0b', '#fef3c7', '#1f2937'], 'bands', 'deep', 'middle', [24, 34], [38, 54], 'dart'),
+  reefFish('rosy-barb', '玫瑰鲫', '银粉色鳞片会轻轻闪光', ['#fb7185', '#f9a8d4', '#fff1f2', '#be123c'], 'fade', 'slim', 'middle', [30, 42], [34, 48]),
+  reefFish('red-cross', '红十字鱼', '尾根有一枚醒目的红十字', ['#60a5fa', '#bfdbfe', '#f8fafc', '#dc2626'], 'patch', 'slim', 'middle', [22, 30], [38, 52], 'dart'),
+  reefFish('black-skirt', '黑裙鱼', '宽大的腹鳍像一条黑裙子', ['#1e293b', '#475569', '#cbd5e1', '#111827'], 'bands', 'tall', 'middle', [26, 36], [26, 38]),
+  reefFish('rummy-nose', '红鼻剪刀', '红鼻子和黑白尾纹最好认', ['#ef4444', '#e2e8f0', '#f8fafc', '#111827'], 'bands', 'slim', 'middle', [20, 28], [42, 58], 'dart'),
+  reefFish('cardinal-tetra', '宝莲灯鱼', '红蓝亮线从眼前一直连到尾尖', ['#0ea5e9', '#3b82f6', '#ef4444', '#22d3ee'], 'lateral', 'slim', 'middle', [16, 23], [44, 58], 'dart'),
+  reefFish('green-neon', '红绿灯鱼', '青绿亮线像水中的小霓虹', ['#14b8a6', '#22d3ee', '#fda4af', '#a7f3d0'], 'lateral', 'slim', 'middle', [15, 21], [44, 60], 'dart'),
+  reefFish('emperor-tetra', '帝王灯鱼', '紫蓝身体自带高贵气质', ['#4c1d95', '#7c3aed', '#ddd6fe', '#fbbf24'], 'lateral', 'slim', 'middle', [24, 32], [34, 46]),
+  reefFish('congo-tetra', '刚果美人', '橙蓝相间的鳞片像丝绸', ['#0e7490', '#22d3ee', '#fde68a', '#f97316'], 'stripes', 'long', 'middle', [32, 46], [36, 50]),
+  reefFish('electric-rainbow', '电光美人', '体侧像划过一道蓝色电光', ['#1d4ed8', '#38bdf8', '#e0f2fe', '#facc15'], 'lateral', 'slim', 'upper', [32, 44], [38, 52], 'dart'),
+  reefFish('turquoise-rainbow', '石美人', '青绿鳞片像被水磨亮的石头', ['#0f766e', '#2dd4bf', '#ccfbf1', '#f59e0b'], 'mesh', 'deep', 'middle', [34, 48], [30, 44]),
+  reefFish('red-rainbow', '苹果美人', '鲜红的身体像一颗小苹果', ['#b91c1c', '#ef4444', '#fecaca', '#7f1d1d'], 'fade', 'deep', 'middle', [30, 42], [30, 42]),
+  reefFish('threadfin-rainbow', '燕子美人', '长鱼鳍像燕子展开的翅膀', ['#f97316', '#fbbf24', '#fef3c7', '#1e293b'], 'bands', 'tall', 'upper', [26, 36], [32, 46]),
+  reefFish('pearl-gourami', '珍珠马甲', '满身细点像撒了一层珍珠', ['#0f766e', '#14b8a6', '#d1fae5', '#f8fafc'], 'spots', 'tall', 'middle', [34, 46], [20, 30], 'hover'),
+  reefFish('blue-gourami', '蓝曼龙', '蓝色身体上有淡淡云纹', ['#1e40af', '#60a5fa', '#dbeafe', '#1e3a8a'], 'patch', 'tall', 'middle', [34, 48], [20, 30], 'hover'),
+  reefFish('gold-gourami', '金曼龙', '金色鳞片搭配细小斑点', ['#b45309', '#fbbf24', '#fef3c7', '#78350f'], 'spots', 'tall', 'middle', [34, 48], [20, 30], 'hover'),
+  reefFish('kissing-gourami', '接吻鱼', '嘟着嘴，像一直在找同伴亲亲', ['#f472b6', '#f9a8d4', '#fff1f2', '#db2777'], 'fade', 'deep', 'middle', [32, 44], [18, 28], 'hover'),
+  reefFish('halfmoon-betta', '半月斗鱼', '展开尾鳍像一弯彩色月亮', ['#312e81', '#6366f1', '#c7d2fe', '#ec4899'], 'fade', 'tall', 'middle', [28, 40], [18, 28], 'hover'),
+  reefFish('crowntail-betta', '狮王斗鱼', '鳍条像王冠一样向外伸展', ['#7f1d1d', '#dc2626', '#fecaca', '#fbbf24'], 'stripes', 'tall', 'middle', [28, 40], [18, 28], 'hover'),
+  reefFish('oscar', '地图鱼', '橙黑花纹像一张小地图', ['#111827', '#374151', '#d1d5db', '#f97316'], 'patch', 'deep', 'lower', [48, 66], [20, 30]),
+  reefFish('red-devil', '菠萝鱼', '橙红身体上长着细碎亮点', ['#c2410c', '#f97316', '#ffedd5', '#fde68a'], 'spots', 'deep', 'lower', [38, 54], [22, 34]),
+  reefFish('red-jewel', '红宝石鱼', '红色鳞片间藏着宝石般的亮点', ['#991b1b', '#dc2626', '#fecaca', '#67e8f9'], 'spots', 'round', 'lower', [30, 42], [24, 36]),
+  reefFish('blue-jewel', '蓝宝石鱼', '蓝绿亮片像沉在水里的宝石', ['#1e3a8a', '#2563eb', '#bfdbfe', '#67e8f9'], 'spots', 'round', 'lower', [30, 42], [24, 36]),
+  reefFish('firemouth', '火口鱼', '喉部鲜红，像含着一团火', ['#475569', '#94a3b8', '#e2e8f0', '#dc2626'], 'fade', 'deep', 'lower', [36, 50], [24, 36]),
+  reefFish('discus', '七彩神仙', '圆盘身体布满彩色涟漪', ['#0e7490', '#f97316', '#fde68a', '#164e63'], 'stripes', 'disk', 'middle', [42, 58], [18, 28], 'hover'),
+  reefFish('altum-angelfish', '埃及神仙', '高高伸展的鱼鳍像水中风帆', ['#64748b', '#e2e8f0', '#f8fafc', '#1e293b'], 'bands', 'tall', 'middle', [38, 54], [18, 28], 'hover'),
+  reefFish('german-ram', '金波子', '金黄身体配一枚黑色眼斑', ['#d97706', '#fbbf24', '#fef3c7', '#1f2937'], 'mask', 'deep', 'lower', [24, 34], [20, 30], 'hover'),
+  reefFish('bolivian-ram', '荷兰凤凰', '红蓝鱼鳍配柔和的金色身体', ['#b45309', '#f59e0b', '#fef3c7', '#dc2626'], 'mask', 'tall', 'lower', [26, 36], [20, 30], 'hover'),
+  reefFish('cockatoo-cichlid', '阿卡西短鲷', '高高背鳍像凤头鹦鹉的羽冠', ['#d97706', '#fbbf24', '#fef3c7', '#1d4ed8'], 'bands', 'tall', 'lower', [24, 34], [22, 32], 'hover'),
+  reefFish('red-tail-shark', '红尾皇冠', '深色身体配一条鲜红尾鳍', ['#111827', '#1f2937', '#64748b', '#dc2626'], 'fade', 'slim', 'floor', [38, 54], [28, 42], 'bottom'),
+  reefFish('flowerhorn', '罗汉鱼', '高高额头和玫红花斑很有辨识度', ['#9d174d', '#f472b6', '#fbcfe8', '#1d4ed8'], 'patch', 'deep', 'lower', [42, 58], [20, 30]),
+  reefFish('blood-parrot', '血鹦鹉', '圆滚滚的橙红身体像小元宝', ['#c2410c', '#f97316', '#ffedd5', '#fbbf24'], 'fade', 'round', 'middle', [34, 48], [20, 30], 'hover'),
+  reefFish('silver-arowana', '银龙鱼', '银色长身像一条游动的缎带', ['#475569', '#cbd5e1', '#f8fafc', '#fbbf24'], 'mesh', 'long', 'upper', [72, 104], [30, 46], 'glide'),
+  reefFish('spotted-arowana', '星点龙鱼', '金色鳞片上点缀着星光', ['#78350f', '#d97706', '#fef3c7', '#fff7ed'], 'spots', 'long', 'upper', [68, 96], [28, 42], 'glide'),
+  reefFish('dinosaur-bichir', '虎斑恐龙', '古老的外形像迷你水生恐龙', ['#365314', '#4d7c0f', '#d9f99d', '#1a2e05'], 'bands', 'long', 'floor', [64, 92], [18, 28], 'bottom'),
+  reefFish('queen-angelfish', '女王神仙', '蓝绿身体像披着女王披风', ['#1e40af', '#0ea5e9', '#a7f3d0', '#facc15'], 'mask', 'disk', 'middle', [42, 58], [24, 36]),
+  reefFish('blue-face-angelfish', '蓝面神仙', '蓝色脸庞配黄色尾鳍', ['#1e3a8a', '#3b82f6', '#bfdbfe', '#facc15'], 'mask', 'disk', 'middle', [40, 56], [24, 36]),
+  reefFish('emperor-angelfish', '皇帝神仙', '黄蓝条纹像华丽的皇袍', ['#1e3a8a', '#2563eb', '#dbeafe', '#facc15'], 'stripes', 'disk', 'middle', [42, 58], [24, 36]),
+  reefFish('flame-angelfish', '火焰神仙', '橙红身体像一团海底火焰', ['#c2410c', '#f97316', '#ffedd5', '#1e3a8a'], 'bands', 'deep', 'lower', [28, 40], [24, 36], 'hover'),
+  reefFish('purple-angelfish', '紫神仙', '深紫身体带一圈金黄边缘', ['#4c1d95', '#7c3aed', '#ede9fe', '#facc15'], 'fade', 'disk', 'middle', [34, 48], [22, 34], 'hover'),
+  reefFish('powder-blue-tang', '粉蓝吊', '粉蓝身体像柔和的水彩色块', ['#0369a1', '#7dd3fc', '#e0f2fe', '#facc15'], 'mask', 'deep', 'middle', [38, 52], [32, 46]),
+  reefFish('yellow-tang', '黄吊', '鲜黄身体像一缕海底阳光', ['#ca8a04', '#facc15', '#fef9c3', '#f59e0b'], 'fade', 'deep', 'middle', [36, 50], [32, 46]),
+  reefFish('naso-tang', '天狗吊', '长长额头和鲜艳尾柄很有特点', ['#334155', '#64748b', '#e2e8f0', '#f97316'], 'mask', 'long', 'middle', [48, 68], [30, 44]),
+  reefFish('convict-tang', '斑马吊', '细密黑条纹像水中的斑马', ['#64748b', '#e2e8f0', '#f8fafc', '#1f2937'], 'bands', 'deep', 'middle', [34, 48], [32, 46]),
+  reefFish('foxface', '狐狸鱼', '尖尖长脸像小狐狸', ['#a16207', '#facc15', '#fef9c3', '#111827'], 'mask', 'deep', 'lower', [34, 48], [24, 36], 'hover'),
+  reefFish('raccoon-butterfly', '人字蝶', '黑白眼罩像小浣熊', ['#ca8a04', '#facc15', '#fef9c3', '#1f2937'], 'mask', 'deep', 'middle', [30, 42], [26, 38], 'hover'),
+  reefFish('moon-butterfly', '月光蝶', '银白身体像披着柔和月光', ['#475569', '#cbd5e1', '#f8fafc', '#1e293b'], 'bands', 'disk', 'middle', [32, 44], [26, 38], 'hover'),
+  reefFish('bannerfish', '黑白关刀', '长长背鳍像一面黑白旗帜', ['#64748b', '#f8fafc', '#ffffff', '#111827'], 'bands', 'tall', 'upper', [36, 52], [26, 38], 'glide'),
+  reefFish('golden-butterfly', '黄金蝶', '金黄鳞片配淡蓝细纹', ['#b45309', '#fbbf24', '#fef3c7', '#0ea5e9'], 'mesh', 'deep', 'middle', [30, 42], [26, 38], 'hover'),
+  reefFish('firefish', '雷达鱼', '白身红尾，背鳍像小雷达', ['#94a3b8', '#f8fafc', '#fff7ed', '#f97316'], 'fade', 'slim', 'lower', [24, 34], [30, 44], 'hover'),
+  reefFish('purple-firefish', '紫雷达', '紫色尾鳍像一朵小火苗', ['#f8fafc', '#ede9fe', '#fdf4ff', '#7c3aed'], 'fade', 'slim', 'lower', [24, 34], [30, 44], 'hover'),
+  reefFish('strawberry-basslet', '草莓鱼', '紫红色身体像一颗小草莓', ['#9d174d', '#ec4899', '#fbcfe8', '#6b21a8'], 'spots', 'round', 'lower', [22, 30], [24, 36], 'hover'),
+  reefFish('bicolor-basslet', '双色草莓', '一半紫色一半金黄的撞色外衣', ['#6b21a8', '#9333ea', '#facc15', '#f97316'], 'saddle', 'round', 'lower', [24, 34], [24, 36], 'hover'),
+  reefFish('royal-gramma', '皇家丝鲈', '紫黄拼接像皇家礼服', ['#4c1d95', '#7c3aed', '#facc15', '#fbbf24'], 'saddle', 'slim', 'lower', [26, 36], [24, 36], 'hover'),
+  reefFish('anthias', '紫印鱼', '粉橙身体带着淡紫印记', ['#c2410c', '#fb7185', '#ffe4e6', '#a855f7'], 'patch', 'slim', 'upper', [26, 38], [34, 48]),
+  reefFish('yellowtail-damsel', '黄尾蓝魔', '蓝色身体拖着明亮黄尾巴', ['#1d4ed8', '#2563eb', '#93c5fd', '#facc15'], 'fade', 'round', 'middle', [22, 30], [34, 48], 'dart'),
+  reefFish('azure-damsel', '青魔', '青蓝身体像一小段清澈海水', ['#0e7490', '#06b6d4', '#a5f3fc', '#22d3ee'], 'fade', 'round', 'middle', [22, 30], [34, 48], 'dart'),
+  reefFish('domino-damsel', '三间雀', '黑底白点像多米诺骨牌', ['#111827', '#1f2937', '#64748b', '#f8fafc'], 'spots', 'deep', 'middle', [24, 34], [30, 44], 'dart'),
+  reefFish('ocellaris-clown', '公子小丑', '三道白纹是最经典的海底装扮', ['#ea580c', '#f97316', '#fdba74', '#f8fafc'], 'bands', 'round', 'lower', [26, 36], [34, 48]),
+  reefFish('tomato-clown', '番茄小丑', '橙红身体像熟透的小番茄', ['#b91c1c', '#ef4444', '#fecaca', '#f8fafc'], 'mask', 'round', 'lower', [28, 38], [32, 46]),
+  reefFish('maroon-clown', '透红小丑', '深红身体配金色条纹', ['#7f1d1d', '#b91c1c', '#fca5a5', '#facc15'], 'bands', 'deep', 'lower', [30, 42], [30, 44]),
+  reefFish('black-clown', '黑白小丑', '黑白配色像海底的小熊猫', ['#111827', '#1f2937', '#64748b', '#f8fafc'], 'bands', 'round', 'lower', [26, 36], [32, 46]),
+]
+
 export const SPECIES: readonly Species[] = [
   {
     id: 'clownfish',
@@ -1889,4 +2125,5 @@ export const SPECIES: readonly Species[] = [
       ctx.stroke()
     },
   },
+  ...REEF_SPECIES,
 ]

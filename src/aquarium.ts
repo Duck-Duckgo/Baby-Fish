@@ -434,10 +434,10 @@ export class Aquarium {
     this.labels = true
     for (const species of SPECIES) this.addFish(false, species)
 
-    const cols = 5
+    const cols = this.width >= 1100 ? 10 : this.width >= 700 ? 7 : 5
     const rows = Math.ceil(this.fish.length / cols)
     const colW = this.width / cols
-    const rowH = Math.max(40, (this.sandBase - 28) / rows)
+    const rowH = Math.max(28, (this.sandBase - 28) / rows)
     for (let i = 0; i < this.fish.length; i++) {
       const f = this.fish[i]
       const fit = Math.min(colW * 0.78, rowH * 0.72)
