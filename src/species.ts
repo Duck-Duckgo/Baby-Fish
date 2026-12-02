@@ -1,3 +1,5 @@
+import { POKEMON_SPECIES } from './pokemon-species.ts'
+
 export type Zone = 'surface' | 'upper' | 'middle' | 'lower' | 'floor' | 'any'
 export type SwimStyle = 'cruise' | 'glide' | 'hover' | 'dart' | 'eel' | 'bottom'
 
@@ -2126,4 +2128,5 @@ export const SPECIES: readonly Species[] = [
     },
   },
   ...REEF_SPECIES,
+  ...POKEMON_SPECIES,
 ]

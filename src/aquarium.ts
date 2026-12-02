@@ -204,7 +204,7 @@ interface SandDecor {
   variant: number
 }
 
-export const MAX_FISH = 100
+export const MAX_FISH = 150
 
 const MAX_PELLETS = 80
 const MAX_BUBBLES = 240
@@ -402,6 +402,12 @@ export class Aquarium {
 
     this.buildScenery()
 
+    // Showcase positions form a grid; don't snap bottom-dwelling species back to the sand on resize.
+    if (this.labels) {
+      this.showcase()
+      return
+    }
+
     for (const f of this.fish) {
       const bounds = this.swimBounds(f)
       f.x = clamp(f.x, bounds.left, bounds.right)
@@ -434,10 +440,14 @@ export class Aquarium {
     this.labels = true
     for (const species of SPECIES) this.addFish(false, species)
 
-    const cols = this.width >= 1100 ? 10 : this.width >= 700 ? 7 : 5
+    const dense = this.fish.length > 100
+    const cols = dense
+      ? this.width >= 1100 ? 15 : this.width >= 700 ? 10 : 6
+      : this.width >= 1100 ? 10 : this.width >= 700 ? 7 : 5
     const rows = Math.ceil(this.fish.length / cols)
     const colW = this.width / cols
-    const rowH = Math.max(28, (this.sandBase - 28) / rows)
+    const bottomPadding = dense ? 64 : 28
+    const rowH = Math.max(dense ? 18 : 28, (this.sandBase - bottomPadding) / rows)
     for (let i = 0; i < this.fish.length; i++) {
       const f = this.fish[i]
       const fit = Math.min(colW * 0.78, rowH * 0.72)
@@ -706,9 +716,11 @@ export class Aquarium {
     this.drawWaterMotes()
     for (const weed of this.weeds) if (!weed.front) this.drawWeed(weed)
     this.drawSand()
-    this.drawDecors()
-    drawTownBuildings(ctx, this.town, (x) => this.sandTop(x))
-    drawTownCharacters(ctx, this.town)
+    if (!this.labels) {
+      this.drawDecors()
+      drawTownBuildings(ctx, this.town, (x) => this.sandTop(x))
+      drawTownCharacters(ctx, this.town)
+    }
     for (const v of this.visitors) drawVisitor(ctx, v)
     this.drawPellets()
 
@@ -722,7 +734,7 @@ export class Aquarium {
     }
     this.drawFloatingDiamonds()
 
-    for (const weed of this.weeds) if (weed.front) this.drawWeed(weed)
+    if (!this.labels) for (const weed of this.weeds) if (weed.front) this.drawWeed(weed)
     this.drawBubbles()
     this.drawRipples()
     if (this.lazijiOwned) this.drawLazijiBowl()
